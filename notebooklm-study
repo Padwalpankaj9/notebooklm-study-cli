@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SOURCE_PATH="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE_PATH" ]]; do
+    SOURCE_DIR="$(cd -- "$(dirname "$SOURCE_PATH")" && pwd)"
+    SOURCE_PATH="$(readlink "$SOURCE_PATH")"
+    [[ "$SOURCE_PATH" != /* ]] && SOURCE_PATH="$SOURCE_DIR/$SOURCE_PATH"
+done
+
+PROJECT_DIR="$(cd -- "$(dirname "$SOURCE_PATH")" && pwd)"
+VENV_DIR="${NOTEBOOKLM_STUDY_VENV:-$PROJECT_DIR/.venv}"
+PYTHON_BIN="${PINNED_PYTHON:-python3}"
+WRAPPER_HOME="${NOTEBOOKLM_WRAPPER_HOME:-$PROJECT_DIR/.runtime/home}"
+
+if [[ ! -x "$VENV_DIR/bin/python" ]]; then
+    "$PYTHON_BIN" -m venv "$VENV_DIR"
+fi
+
+if [[ ! -f "$VENV_DIR/.notebooklm-study-installed" || "$PROJECT_DIR/pyproject.toml" -nt "$VENV_DIR/.notebooklm-study-installed" ]]; then
+    "$VENV_DIR/bin/python" -m pip install -U pip >/dev/null
+    "$VENV_DIR/bin/python" -m pip install -e "$PROJECT_DIR" >/dev/null
+    touch "$VENV_DIR/.notebooklm-study-installed"
+fi
+
+export PATH="$VENV_DIR/bin:$PATH"
+export NOTEBOOKLM_HOME="${NOTEBOOKLM_HOME:-$PROJECT_DIR/.runtime/notebooklm}"
+export NOTEBOOKLM_STUDY_HOME="${NOTEBOOKLM_STUDY_HOME:-$PROJECT_DIR/.runtime/study}"
+export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$PROJECT_DIR/.runtime/ms-playwright}"
+
+# Keep browser noise and auth state isolated from the user's real home folder.
+export HOME="$WRAPPER_HOME"
+mkdir -p "$HOME/Library/Application Support/Google/Chrome for Testing/Crashpad" \
+         "$PLAYWRIGHT_BROWSERS_PATH"
+
+exec "$VENV_DIR/bin/python" -m notebooklm_study_cli.main "$@"

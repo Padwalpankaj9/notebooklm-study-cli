@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "notebooklm-study-cli"
+version = "0.1.0"
+description = "Course transcript workflows for NotebookLM"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [
+    {name = "Pankaj Padwal"}
+]
+keywords = ["notebooklm", "study", "cli", "education", "transcripts"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Education",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Education",
+]
+dependencies = [
+    "notebooklm-py[browser]>=0.3.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/Padwalpankaj9/notebooklm-study-cli"
+Repository = "https://github.com/Padwalpankaj9/notebooklm-study-cli"
+Issues = "https://github.com/Padwalpankaj9/notebooklm-study-cli/issues"
+
+[project.scripts]
+notebooklm-study = "notebooklm_study_cli.main:main"
+nlms = "notebooklm_study_cli.main:main"
+
+[tool.setuptools.packages.find]
+include = ["notebooklm_study_cli*"]

@@ -1,0 +1,25 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyright/
+
+# Local virtual environments and build output.
+.venv/
+build/
+dist/
+*.egg-info/
+
+# Local NotebookLM, Playwright, and browser auth state.
+.runtime/
+
+# Local agent notes and machine-specific handoff docs.
+AGENTS.md
+CLAUDE.md
+SETUP_FOR_NIKHIL.md
+
+# Generated demo artifacts can be regenerated from demo inputs.
+demo-output/
+.tmp-download-check/
