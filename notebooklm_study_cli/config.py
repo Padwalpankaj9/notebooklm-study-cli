@@ -10,6 +10,7 @@ from typing import Any
 
 DEFAULT_PRESET_NAME = "course-review"
 BOOK_DECK_PRESET_NAME = "book-deck"
+DRIVING_AUDIO_PRESET_NAME = "driving-audio"
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "default_preset": DEFAULT_PRESET_NAME,
@@ -143,6 +144,45 @@ DEFAULT_CONFIG: dict[str, Any] = {
                 "data_table": {
                     "enabled": False,
                     "description": "Create a comparison table of the major ideas, metrics, and pitfalls in these sources.",
+                },
+            },
+        },
+        DRIVING_AUDIO_PRESET_NAME: {
+            "language": "en",
+            "chat_mode": "learning-guide",
+            "persona": None,
+            "response_length": "default",
+            "retry": 2,
+            "artifacts": {
+                "mind_map": {
+                    "enabled": False,
+                },
+                "slide_deck": {
+                    "enabled": False,
+                },
+                "infographic": {
+                    "enabled": False,
+                },
+                "video": {
+                    "enabled": False,
+                },
+                "audio": {
+                    "enabled": True,
+                    "description": "Create a long, detailed deep-dive walkthrough of all the material. Cover every major section in order, explain ideas with concrete examples, and end with the key takeaways. Make it engaging and easy to follow while driving.",
+                    "format": "deep-dive",
+                    "length": "long",
+                },
+                "report": {
+                    "enabled": False,
+                },
+                "flashcards": {
+                    "enabled": False,
+                },
+                "quiz": {
+                    "enabled": False,
+                },
+                "data_table": {
+                    "enabled": False,
                 },
             },
         },

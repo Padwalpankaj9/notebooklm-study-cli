@@ -138,10 +138,19 @@ class NotebookLMBackend:
 
     def add_source(self, notebook_id: str, content: Path) -> dict[str, Any]:
         data = self._run(
-            ["source", "add", str(content), "-n", notebook_id, "--json"],
+            ["source", "add", str(self._resolve_upload_path(content)), "-n", notebook_id, "--json"],
             expect_json=True,
         )
         return data["source"]
+
+    @staticmethod
+    def _resolve_upload_path(content: Path | str) -> Path | str:
+        # 0.8.x refuses symlinked paths (e.g. macOS /tmp -> /private/tmp);
+        # resolve real paths for local files so agents do not trip on it.
+        path = Path(content)
+        if path.exists():
+            return path.expanduser().resolve()
+        return content
 
     def add_source_item(
         self,
@@ -152,7 +161,7 @@ class NotebookLMBackend:
         title: str | None = None,
         mime_type: str | None = None,
     ) -> dict[str, Any]:
-        args = ["source", "add", content, "-n", notebook_id, "--json"]
+        args = ["source", "add", str(self._resolve_upload_path(content)), "-n", notebook_id, "--json"]
         if source_type:
             args.extend(["--type", source_type])
         if title:
@@ -384,10 +393,17 @@ class NotebookLMBackend:
         *,
         source_ids: list[str] | None = None,
         retry: int | None = None,
+        instructions: str | None = None,
+        kind: str | None = None,
     ) -> dict[str, Any]:
+        # 0.8.x mind-map generation is synchronous/interactive and no longer
+        # accepts --retry; kept in the signature so presets keep passing retry.
         args = ["generate", "mind-map", "-n", notebook_id]
+        if instructions:
+            args.extend(["--instructions", instructions])
+        if kind:
+            args.extend(["--kind", kind])
         self._append_source_filters(args, source_ids)
-        self._append_retry(args, retry)
         args.append("--json")
         return self._run(args, expect_json=True)
 

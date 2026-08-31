@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import subprocess
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .backend import ConfigureResult, NotebookLMBackend
+from .backend import BackendError, ConfigureResult, NotebookLMBackend
 from .render import render_mind_map_visual
 
-DEFAULT_TRANSCRIPT_PATTERNS = ("*.md", "*.txt", "*.srt", "*.vtt")
+DEFAULT_TRANSCRIPT_PATTERNS = ("*.md", "*.txt", "*.srt", "*.vtt", "*.pdf", "*.docx", "*.pptx")
 
 
 def collect_transcript_paths(
@@ -124,12 +125,34 @@ class StudyWorkflow:
         artifact_id = self._artifact_id_from_generation(generation)
         if not artifact_id:
             return None
-        return self.backend.wait_for_artifact_status(
+        wait = self.backend.wait_for_artifact_status(
             notebook_id,
             artifact_id,
             timeout=wait_timeout,
             interval=wait_interval,
         )
+        # "removed" can fire while the server is still working (quota flaps or
+        # list races; issue #1198 upstream). Re-check the artifact list a few
+        # times before treating it as terminal so slow runs are not abandoned.
+        if wait and wait.get("status") == "removed":
+            for _ in range(5):
+                time.sleep(60)
+                try:
+                    listing = self.backend.list_artifacts(notebook_id, artifact_type)
+                except BackendError:
+                    continue
+                for row in listing.get("artifacts", []):
+                    if str(row.get("id", "")).startswith(artifact_id[:8]):
+                        if row.get("status") == "completed":
+                            return {
+                                "artifact_id": row.get("id"),
+                                "status": "completed",
+                                "recovered": True,
+                                "url": row.get("url"),
+                            }
+                        break
+            return wait
+        return wait
 
     def _finish_artifact(
         self,
