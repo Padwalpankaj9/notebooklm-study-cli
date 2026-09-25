@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .backend import BackendError, NotebookLMBackend
 from .config import (
     DEFAULT_CONFIG,
@@ -109,6 +112,20 @@ def parser_for_bool_flag(parser: argparse.ArgumentParser, name: str, help_text: 
     )
 
 
+def positive_int(value: str) -> int:
+    parsed = int(value)
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return parsed
+
+
+def nonnegative_int(value: str) -> int:
+    parsed = int(value)
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("must be 0 or greater")
+    return parsed
+
+
 def _default_artifact_value(artifact_name: str, key: str) -> Any:
     return DEFAULT_PRESET["artifacts"][artifact_name][key]
 
@@ -175,7 +192,7 @@ def _build_knob_catalog() -> dict[str, Any]:
                     "format": list(AUDIO_FORMATS),
                     "length": list(AUDIO_LENGTHS),
                 },
-                "downloads": ["mp3"],
+                "downloads": ["m4a"],
             },
             "report": {
                 "default_preset": DEFAULT_PRESET["artifacts"]["report"],
@@ -227,7 +244,7 @@ def add_generation_options(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--retry",
-        type=int,
+        type=nonnegative_int,
         help=f"Retry count for generation rate limits. Built-in default: {DEFAULT_PRESET['retry']}",
     )
 
@@ -384,7 +401,7 @@ def add_transcript_options(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--source-wait-timeout",
-        type=int,
+        type=positive_int,
         default=600,
         help="Seconds to wait for each source to finish processing",
     )
@@ -393,13 +410,13 @@ def add_transcript_options(parser: argparse.ArgumentParser) -> None:
 def add_runtime_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--artifact-wait-timeout",
-        type=int,
+        type=positive_int,
         default=900,
         help="Seconds to wait for slow artifacts like slide decks",
     )
     parser.add_argument(
         "--artifact-wait-interval",
-        type=int,
+        type=positive_int,
         default=10,
         help="Seconds between artifact status checks",
     )
@@ -568,7 +585,19 @@ def print_output(data: Any, as_json: bool) -> None:
 
 def write_manifest(path: Path, payload: dict[str, Any]) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    content = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+    with tempfile.NamedTemporaryFile(
+        "w",
+        encoding="utf-8",
+        dir=path.parent,
+        prefix=f".{path.name}.",
+        delete=False,
+    ) as handle:
+        temp_path = Path(handle.name)
+        handle.write(content)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temp_path, path)
     return path
 
 
@@ -599,6 +628,13 @@ def require_transcripts(args: argparse.Namespace) -> list[Path]:
 def handle_login(args: argparse.Namespace) -> int:
     backend = NotebookLMBackend()
     backend.login()
+    return 0
+
+
+def handle_doctor(args: argparse.Namespace) -> int:
+    backend = NotebookLMBackend()
+    payload = backend.doctor(fix=args.fix)
+    print_output(payload, args.json)
     return 0
 
 
@@ -647,13 +683,7 @@ def handle_artifact_download(args: argparse.Namespace) -> int:
     interactive_types = {"quiz", "flashcards"}
     if args.format and args.type not in {"slide-deck", *interactive_types}:
         raise ValueError("--format is only supported for slide-deck, quiz, and flashcards")
-    if args.type in interactive_types and (args.name or args.earliest or args.all_artifacts or args.dry_run or args.no_clobber):
-        raise ValueError("quiz and flashcards downloads currently support artifact ID and output path only")
-
     output_path = Path(args.output).expanduser() if args.output else None
-    if args.type in interactive_types and output_path is None:
-        suffix = args.format or "json"
-        output_path = Path.cwd() / f"{args.type}.{suffix}"
 
     payload = backend.download_artifact(
         args.type,
@@ -952,10 +982,16 @@ def build_parser() -> argparse.ArgumentParser:
         prog="notebooklm-study",
         description="Course transcript workflows for NotebookLM",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     login_parser = subparsers.add_parser("login", help="Authenticate with NotebookLM")
     login_parser.set_defaults(func=handle_login)
+
+    doctor_parser = subparsers.add_parser("doctor", help="Check local NotebookLM setup and authentication")
+    doctor_parser.add_argument("--fix", action="store_true", help="Repair backend setup issues when possible")
+    doctor_parser.add_argument("--json", action="store_true", help="Output JSON")
+    doctor_parser.set_defaults(func=handle_doctor)
 
     artifact_knobs_parser = subparsers.add_parser(
         "artifact-knobs",
@@ -995,13 +1031,13 @@ def build_parser() -> argparse.ArgumentParser:
     artifact_wait_parser.add_argument("artifact_id", help="Artifact ID or unique prefix")
     artifact_wait_parser.add_argument(
         "--timeout",
-        type=int,
+        type=positive_int,
         default=300,
         help="Maximum seconds to wait",
     )
     artifact_wait_parser.add_argument(
         "--interval",
-        type=int,
+        type=positive_int,
         default=2,
         help="Seconds between status checks",
     )
@@ -1111,7 +1147,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     source_add_parser.add_argument(
         "--timeout",
-        type=int,
+        type=positive_int,
         default=600,
         help="Wait timeout in seconds when --wait is used",
     )
@@ -1173,7 +1209,7 @@ def build_parser() -> argparse.ArgumentParser:
     research_wait_parser.add_argument("--notebook", required=True, help="Notebook ID")
     research_wait_parser.add_argument(
         "--timeout",
-        type=int,
+        type=positive_int,
         default=600,
         help="Wait timeout in seconds",
     )

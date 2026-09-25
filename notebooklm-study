@@ -10,20 +10,22 @@ done
 
 PROJECT_DIR="$(cd -- "$(dirname "$SOURCE_PATH")" && pwd)"
 VENV_DIR="${NOTEBOOKLM_STUDY_VENV:-$PROJECT_DIR/.venv}"
-PYTHON_BIN="${PINNED_PYTHON:-python3}"
+UV_BIN="${NOTEBOOKLM_STUDY_UV:-/opt/homebrew/bin/uv}"
 WRAPPER_HOME="${NOTEBOOKLM_WRAPPER_HOME:-$PROJECT_DIR/.runtime/home}"
 
-if [[ ! -x "$VENV_DIR/bin/python" ]]; then
-    "$PYTHON_BIN" -m venv "$VENV_DIR"
+if [[ ! -x "$UV_BIN" ]]; then
+    echo "notebooklm-study: uv was not found at $UV_BIN." >&2
+    echo "Install uv with Homebrew, or set NOTEBOOKLM_STUDY_UV." >&2
+    exit 1
 fi
 
-if [[ ! -f "$VENV_DIR/.notebooklm-study-installed" || "$PROJECT_DIR/pyproject.toml" -nt "$VENV_DIR/.notebooklm-study-installed" ]]; then
-    "$VENV_DIR/bin/python" -m pip install -U pip >/dev/null
-    "$VENV_DIR/bin/python" -m pip install -e "$PROJECT_DIR" >/dev/null
-    touch "$VENV_DIR/.notebooklm-study-installed"
-fi
+# UV repairs the environment from the exact lockfile before every run.
+export UV_PROJECT_ENVIRONMENT="$VENV_DIR"
+"$UV_BIN" --project "$PROJECT_DIR" sync --locked --no-dev --quiet
 
 export PATH="$VENV_DIR/bin:$PATH"
+# Import this project from source instead of relying on macOS-sensitive .pth files.
+export PYTHONPATH="$PROJECT_DIR${PYTHONPATH:+:$PYTHONPATH}"
 export NOTEBOOKLM_HOME="${NOTEBOOKLM_HOME:-$PROJECT_DIR/.runtime/notebooklm}"
 export NOTEBOOKLM_STUDY_HOME="${NOTEBOOKLM_STUDY_HOME:-$PROJECT_DIR/.runtime/study}"
 export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$PROJECT_DIR/.runtime/ms-playwright}"

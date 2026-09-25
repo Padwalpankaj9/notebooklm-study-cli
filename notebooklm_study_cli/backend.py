@@ -74,6 +74,12 @@ class NotebookLMBackend:
             except json.JSONDecodeError:
                 return None
 
+    @staticmethod
+    def _timeout_text(value: str | bytes | None) -> str:
+        if isinstance(value, bytes):
+            return value.decode("utf-8", errors="replace")
+        return value or ""
+
     def _run(
         self,
         args: list[str],
@@ -96,8 +102,8 @@ class NotebookLMBackend:
             raise BackendError(
                 "NotebookLM backend command timed out",
                 command,
-                exc.stdout or "",
-                exc.stderr or "",
+                self._timeout_text(exc.stdout),
+                self._timeout_text(exc.stderr),
                 124,
             ) from exc
 
@@ -131,6 +137,12 @@ class NotebookLMBackend:
 
     def login(self) -> None:
         self._run(["login"])
+
+    def doctor(self, *, fix: bool = False) -> dict[str, Any]:
+        args = ["doctor", "--json"]
+        if fix:
+            args.append("--fix")
+        return self._run(args, expect_json=True, timeout=120)
 
     def create_notebook(self, title: str) -> dict[str, Any]:
         data = self._run(["create", title, "--json"], expect_json=True)
@@ -653,10 +665,9 @@ class NotebookLMBackend:
             args.append(str(output_path))
         args.extend(["-n", notebook_id])
 
-        interactive_types = {"quiz", "flashcards"}
         if artifact_id:
             args.extend(["-a", artifact_id])
-        elif artifact_type not in interactive_types:
+        else:
             if all_artifacts:
                 args.append("--all")
             elif earliest:
@@ -665,25 +676,17 @@ class NotebookLMBackend:
                 args.append("--latest")
             if name:
                 args.extend(["--name", name])
-        if artifact_type not in interactive_types:
-            args.append("--json")
-            if dry_run:
-                args.append("--dry-run")
-            elif no_clobber:
-                args.append("--no-clobber")
-            elif force:
-                args.append("--force")
+        args.append("--json")
+        if dry_run:
+            args.append("--dry-run")
+        elif no_clobber:
+            args.append("--no-clobber")
+        elif force:
+            args.append("--force")
         if artifact_type == "slide-deck" and slide_download_format:
             args.extend(["--format", slide_download_format])
-        if artifact_type in interactive_types and interactive_output_format:
+        if artifact_type in {"quiz", "flashcards"} and interactive_output_format:
             args.extend(["--format", interactive_output_format])
-
-        if artifact_type in interactive_types:
-            stdout = self._run(args, cwd=output_path.parent if output_path else None)
-            payload = {"status": "downloaded", "stdout": stdout}
-            if output_path:
-                payload["output_path"] = str(output_path)
-            return payload
 
         return self._run(
             args,
@@ -714,7 +717,4 @@ class NotebookLMBackend:
             slide_download_format=slide_download_format,
             interactive_output_format=interactive_output_format,
         )
-        if artifact_type in {"quiz", "flashcards"} and not output_path:
-            resolved_name = f"{artifact_type}.{interactive_output_format or 'json'}"
-            result["output_path"] = str(output_dir / resolved_name)
         return result

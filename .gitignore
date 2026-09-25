@@ -23,3 +23,6 @@ SETUP_FOR_NIKHIL.md
 # Generated demo artifacts can be regenerated from demo inputs.
 demo-output/
 .tmp-download-check/
+
+# Local secrets.
+.env

@@ -118,6 +118,7 @@ class StudyWorkflow:
         self,
         *,
         notebook_id: str,
+        artifact_type: str,
         generation: dict[str, Any],
         wait_timeout: int,
         wait_interval: int,
@@ -178,6 +179,7 @@ class StudyWorkflow:
 
         wait = self._wait_for_artifact(
             notebook_id=notebook_id,
+            artifact_type=artifact_type,
             generation=generation,
             wait_timeout=wait_timeout,
             wait_interval=wait_interval,

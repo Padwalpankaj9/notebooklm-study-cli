@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "notebooklm-study-cli"
-version = "0.1.0"
+version = "0.3.0"
 description = "Course transcript workflows for NotebookLM"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -25,13 +25,17 @@ classifiers = [
     "Topic :: Education",
 ]
 dependencies = [
-    "notebooklm-py[browser]>=0.3.3",
+    "notebooklm-py[browser]>=0.8.1,<0.9",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
 dev = [
     "pytest>=8.0",
 ]
+
+[tool.uv]
+# Install dependencies only; the launcher imports this project directly from source.
+package = false
 
 [project.urls]
 Homepage = "https://github.com/Padwalpankaj9/notebooklm-study-cli"

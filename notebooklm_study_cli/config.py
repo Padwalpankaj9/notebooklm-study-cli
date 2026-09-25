@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -218,14 +219,31 @@ def load_config() -> dict[str, Any]:
     path = get_config_path()
     if not path.exists():
         return save_config(copy.deepcopy(DEFAULT_CONFIG))
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid config JSON at {path}: {exc.msg}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid config at {path}: expected a JSON object")
     return _deep_merge(DEFAULT_CONFIG, data)
 
 
 def save_config(config: dict[str, Any]) -> dict[str, Any]:
     path = get_config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
+    payload = json.dumps(config, indent=2, ensure_ascii=False) + "\n"
+    with tempfile.NamedTemporaryFile(
+        "w",
+        encoding="utf-8",
+        dir=path.parent,
+        prefix=f".{path.name}.",
+        delete=False,
+    ) as handle:
+        temp_path = Path(handle.name)
+        handle.write(payload)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temp_path, path)
     return config
 
 

@@ -23,16 +23,14 @@ same way every time.
 
 ## Install
 
-Requires Python 3.11+.
+Requires UV. The repository pins Python 3.13 and creates its project-local
+environment automatically on first use.
 
 ```bash
 git clone https://github.com/Padwalpankaj9/notebooklm-study-cli.git
 cd notebooklm-study-cli
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -U pip
-python -m pip install -e .
-python -m playwright install chromium
+uv sync
+uv run playwright install chromium
 ```
 
 You can run the installed command:
@@ -47,6 +45,11 @@ Or use the repo-local wrapper:
 ./notebooklm-study --help
 ```
 
+The wrapper asks UV to repair the environment from `uv.lock` before every run,
+then imports this project directly from its source directory. It does not
+depend on editable-install `.pth` files, so macOS hidden file flags cannot make
+the command disappear.
+
 ## First Login
 
 ```bash
@@ -55,6 +58,12 @@ Or use the repo-local wrapper:
 
 The wrapper stores NotebookLM and Playwright runtime state in `.runtime/`.
 That folder is intentionally ignored by git.
+
+Check the isolated profile and authentication at any time:
+
+```bash
+./notebooklm-study doctor --json
+```
 
 ## Quick Start
 
@@ -128,16 +137,14 @@ git, usually under `./out/` or `.runtime/`.
 ## Development
 
 ```bash
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -U pip
-python -m pip install -e ".[dev]"
-pytest
+uv sync
+uv run python -m pytest
 ```
 
-The test suite focuses on local preset logic, command option handling, source
-collection, and artifact workflow orchestration. Browser-backed NotebookLM
-flows are integration behavior and may require live login.
+The test suite covers local preset logic, command option handling, source
+collection, artifact workflow orchestration, and launching from outside the
+repository. Browser-backed NotebookLM flows are integration behavior and may
+require live login.
 
 ## Safety Notes
 
