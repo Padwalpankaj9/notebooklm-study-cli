@@ -10,12 +10,23 @@ done
 
 PROJECT_DIR="$(cd -- "$(dirname "$SOURCE_PATH")" && pwd)"
 VENV_DIR="${NOTEBOOKLM_STUDY_VENV:-$PROJECT_DIR/.venv}"
-UV_BIN="${NOTEBOOKLM_STUDY_UV:-/opt/homebrew/bin/uv}"
 WRAPPER_HOME="${NOTEBOOKLM_WRAPPER_HOME:-$PROJECT_DIR/.runtime/home}"
 
-if [[ ! -x "$UV_BIN" ]]; then
-    echo "notebooklm-study: uv was not found at $UV_BIN." >&2
-    echo "Install uv with Homebrew, or set NOTEBOOKLM_STUDY_UV." >&2
+# Find uv: the env override first, then PATH, then the usual install spots.
+# Each Mac installs uv in a different place (Homebrew vs ~/.local/bin).
+UV_BIN="${NOTEBOOKLM_STUDY_UV:-}"
+if [[ -z "$UV_BIN" ]]; then
+    for candidate in "$(command -v uv || true)" /opt/homebrew/bin/uv "$HOME/.local/bin/uv"; do
+        if [[ -n "$candidate" && -x "$candidate" ]]; then
+            UV_BIN="$candidate"
+            break
+        fi
+    done
+fi
+
+if [[ -z "$UV_BIN" || ! -x "$UV_BIN" ]]; then
+    echo "notebooklm-study: uv was not found." >&2
+    echo "Install uv, or set NOTEBOOKLM_STUDY_UV to its path." >&2
     exit 1
 fi
 
